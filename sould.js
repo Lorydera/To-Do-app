@@ -76,15 +76,16 @@ const filterButtons = document.querySelectorAll('.filter-btn')
 let tasks = []
 let taskIdCounter = 1
 let currentFilter = 'all'
+let editingTaskId = null
 
 
 ///CLICK EVENT ON BUTTON
 
-// addBtn.addEventListener('click', addTask());
 taskInput.addEventListener('keypress', function(e) {
     if(e.key === 'Enter') {
-        addTask()
-    }
+            addTask()
+        }
+        
 })
 
 
@@ -127,16 +128,16 @@ const addTask = () => {
     }
 
     ////Updating the Array with new task
-    tasks.push()
+    tasks.push(task)
 
     ///Clear input
-    taskInput.value = "",
-    addBtn.disable = true
+    taskInput.value = "";
+    addBtn.disabled = true
 
     ///update ui
 
     renderTask()
-    // updateTask()
+    updateStats()
 
 }
 
@@ -145,21 +146,96 @@ const toggleTask = (taskId) => {
     const task = tasks.find(task => task.id === taskId)
 
     if(task) {
-        task.completed = !taskCompleted;
+        task.completed = !task.completed;
         renderTask()
-        // updateTask()
+        updateStats()
     }
 }
 
 
 const deleteTask =(taskId) => {
     if(confirm('Are you sure you want to delete this task?')) {
-        tasks = tasks.filter(task => task.id);
-
+        tasks = tasks.filter(task => task.id !== taskId);
         renderTask()
-        // updateTask()
+        updateStats()
     }
 } 
+
+const editTask = (taskId) => {
+    if (editingTaskId) {
+        cancelEdit()
+    }
+
+    const task = tasks.find(task => task.id === taskId)
+
+    if(task) {
+        editingTaskId = taskId
+
+        const taskElement = document.querySelector(`[data-task-id="${taskId}"]`)
+        const taskTextSpan = taskElement.querySelector('.task-text')
+        const editBtn = taskElement.querySelector('.edit-btn')
+        const deleteBtn = taskElement.querySelector('.delete-btn')
+        
+        const editInput = document.createElement('input')
+        editInput.type = 'text'
+        editInput.value = task.text
+        editInput.className = 'edit-input'
+        editInput.style.cssText = 'border: 2px solid #007bff; padding: 6px; border-radius: 0.5rem; flex-grow: 2; width:100px; height:40px; margin-right: 10px;'
+
+         taskTextSpan.replaceWith(editInput)
+        editInput.focus()
+        editInput.select()
+
+        editBtn.innerHTML = 'Save'
+        editBtn.onclick = () => saveEdit(taskId)
+        editBtn.style.backgroundColor = '#28a745'
+
+         deleteBtn.innerHTML = 'Cancel'
+        deleteBtn.onclick = () => cancelEdit()
+        deleteBtn.style.backgroundColor = '#6c757d'
+
+          editInput.addEventListener('keypress', function(e) {
+            if(e.key === 'Enter') {
+                saveEdit(taskId)
+            } 
+        })
+
+        editInput.addEventListener('keydown', function(e) {
+            if(e.key === 'escape') {
+                cancelEdit()
+            }
+        })
+    }
+}
+
+const saveEdit = (taskId) => {
+
+    const taskElement = document.querySelector(`[data-task-id="${taskId}"]`)
+    const editInput = taskElement.querySelector('.edit-input')
+    const newText = editInput.value.trim()
+
+    if(newText === '') {
+        alert('Please enter task text')
+        editInput.focus()
+        return
+    }
+
+
+    const task = tasks.find(task => task.id === taskId)
+    if(task) {
+        task.text = newText
+    }
+
+    editingTaskId = null
+    renderTask()
+    updateStats()
+}
+
+
+const cancelEdit = () => {
+    editingTaskId = null
+    renderTask()
+}
 
 
 const renderTask = () => {
@@ -175,35 +251,44 @@ const renderTask = () => {
 
 
     if(filteredTask.length === 0) {
-
         emptyState.style.display = 'block'
         return
     } else {
         emptyState.style.display = 'none'
     }
-}
 
+     filteredTask.forEach(task => {
+        const taskElement = createTask(task);
+        taskList.appendChild(taskElement);
+    });
+}
 
 
 const createTask = (task) => {
     const li = document.createElement('li')
 
     li.className = `task-item ${task.completed ? 'completed' : ''}`
+    li.setAttribute('data-task-id', task.id);
 
-    li.setAttribute('data-data-id', task.id);
+     const isEditing = editingTaskId === task.id
 
 
     li.innerHTML = `
         <div class="task-content">
-            <input type="checkbox" class="task-checkbox" ${task.completed ? checked : "" }
-                onChange="toggleTask${task.completed ? 'completed' : ""}">
+            <input type="checkbox" class="task-checkbox" ${task.completed ? 'checked' : '' }
+                onchange="toggleTask(${task.id})">
 
-            <span class="task-text${task.completed ? 'completed' : ""}">${task.text}</span>
-            <button class="btn delete-btn" onClick="delete(${task.id})">
+            <span class="task-text ${task.completed ? 'completed' : ''}">${task.text}</span>
+
+            <div class="task-buttons">
+            <button class="btn edit-btn" onclick="editTask(${task.id})" title="Edit task">
+            Edit
+            </button>
+
+            <button class="btn delete-btn" onclick="deleteTask(${task.id})">
                 Delete
             </button>
-        
-        
+        </div>
         </div>
     
     `;
@@ -211,11 +296,23 @@ const createTask = (task) => {
     return li
 }
 
+const updateStats = () => {
+    const total = tasks.length;
+    const completed = tasks.filter(task => task.completed).length;
+    const pending = total - completed;
+    
+    if(totalTaskElement) totalTaskElement.textContent = total;
+    if(completedTask) completedTask.textContent = completed;
+    if(pendingTask) pendingTask.textContent = pending;
+}
+
+addBtn.addEventListener('click', addTask);
+
 
 const init = () => {
     addBtn.disabled = true;
     renderTask()
-    // updateTask()
+    updateStats()
 }
 
 init()
